@@ -40,6 +40,9 @@ export default async function RootLayout({
                 Audit &amp; Review Dashboard
               </Link>
               <div className="flex items-center gap-4 text-sm">
+                <Link href="/insights" className="text-gray-500 hover:text-gray-900">
+                  Insights
+                </Link>
                 <Link href="/activity" className="text-gray-500 hover:text-gray-900">
                   Activity
                 </Link>
