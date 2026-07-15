@@ -20,6 +20,8 @@ const emptyInitial: EngagementFormData = {
   managementLetterSent: false,
   managementLetterDate: "",
   aaFileStatus: "NOT_STARTED",
+  billed: false,
+  billedDate: "",
   notes: "",
 };
 

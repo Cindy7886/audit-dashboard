@@ -34,6 +34,8 @@ model Engagement {
   managementLetterSent   Boolean   @default(false)
   managementLetterDate   DateTime?
   aaFileStatus           String    @default("NOT_STARTED")
+  billed                 Boolean   @default(false)
+  billedDate             DateTime?
   notes                  String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt

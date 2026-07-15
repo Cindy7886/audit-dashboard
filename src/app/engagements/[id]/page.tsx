@@ -29,6 +29,8 @@ export default async function EngagementDetailPage({ params }: { params: Promise
     managementLetterSent: engagement.managementLetterSent,
     managementLetterDate: toDateInputValue(engagement.managementLetterDate),
     aaFileStatus: engagement.aaFileStatus,
+    billed: engagement.billed,
+    billedDate: toDateInputValue(engagement.billedDate),
     notes: engagement.notes ?? "",
   };
 

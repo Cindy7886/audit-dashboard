@@ -14,15 +14,9 @@ type Row = {
   clearanceDeadline: string | null;
   planningMonth: string | null;
   staffAssigned: string | null;
+  billed: boolean;
   stage: Stage;
   overdue: boolean;
-};
-
-type Stats = {
-  total: number;
-  doneCount: number;
-  overdueCount: number;
-  feeTotal: number;
 };
 
 function fmtDate(s: string | null): string {
@@ -42,11 +36,12 @@ const STAGE_STYLES: Record<Stage, string> = {
   done: "bg-green-100 text-green-800",
 };
 
-export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: Stats }) {
+export default function DashboardClient({ rows }: { rows: Row[] }) {
   const [search, setSearch] = useState("");
   const [staffFilter, setStaffFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState<"all" | Stage>("all");
+  const [billingFilter, setBillingFilter] = useState<"all" | "billed" | "unbilled">("all");
 
   const staffOptions = useMemo(() => {
     const set = new Set<string>();
@@ -66,16 +61,31 @@ export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: S
     if (staffFilter !== "all" && !(r.staffAssigned || "").toLowerCase().includes(staffFilter.toLowerCase())) return false;
     if (typeFilter !== "all" && r.engagementType !== typeFilter) return false;
     if (stageFilter !== "all" && r.stage !== stageFilter) return false;
+    if (billingFilter === "billed" && !r.billed) return false;
+    if (billingFilter === "unbilled" && r.billed) return false;
     if (search && !r.clientName.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
+
+  const isFiltered =
+    staffFilter !== "all" || typeFilter !== "all" || stageFilter !== "all" || billingFilter !== "all" || search !== "";
+  const stats = {
+    total: filtered.length,
+    doneCount: filtered.filter((r) => r.stage === "done").length,
+    overdueCount: filtered.filter((r) => r.overdue).length,
+    feeTotal: filtered.reduce((s, r) => s + (r.approxFee ?? 0), 0),
+    outstandingFeeTotal: filtered.filter((r) => !r.billed).reduce((s, r) => s + (r.approxFee ?? 0), 0),
+  };
 
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-lg font-semibold text-gray-900">Engagements</h1>
-          <p className="text-sm text-gray-500">{stats.total} total · shared live data</p>
+          <p className="text-sm text-gray-500">
+            {rows.length} total · shared live data
+            {isFiltered && ` · showing ${stats.total} filtered`}
+          </p>
         </div>
         <Link
           href="/engagements/new"
@@ -85,11 +95,16 @@ export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: S
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <StatCard label="Total engagements" value={String(stats.total)} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
+        <StatCard label={isFiltered ? "Engagements (filtered)" : "Total engagements"} value={String(stats.total)} />
         <StatCard label="Completed" value={String(stats.doneCount)} />
         <StatCard label="Overdue" value={String(stats.overdueCount)} tone={stats.overdueCount > 0 ? "danger" : undefined} />
-        <StatCard label="Total approx. fees" value={fmtFee(stats.feeTotal)} />
+        <StatCard label={isFiltered ? "Fees (filtered)" : "Total approx. fees"} value={fmtFee(stats.feeTotal)} />
+        <StatCard
+          label="Outstanding (not billed)"
+          value={fmtFee(stats.outstandingFeeTotal)}
+          tone={stats.outstandingFeeTotal > 0 ? "danger" : undefined}
+        />
       </div>
 
       <div className="flex flex-wrap gap-2 mb-4">
@@ -121,6 +136,15 @@ export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: S
             <option key={s} value={s}>{STAGE_LABELS[s]}</option>
           ))}
         </select>
+        <select
+          value={billingFilter}
+          onChange={(e) => setBillingFilter(e.target.value as "all" | "billed" | "unbilled")}
+          className="h-9 rounded-md border border-gray-300 px-2 text-sm bg-white"
+        >
+          <option value="all">All billing</option>
+          <option value="billed">Billed</option>
+          <option value="unbilled">Not billed</option>
+        </select>
       </div>
 
       <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
@@ -136,6 +160,7 @@ export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: S
                 <th className="px-3 py-2 font-medium">Deadline</th>
                 <th className="px-3 py-2 font-medium">Staff</th>
                 <th className="px-3 py-2 font-medium">Stage</th>
+                <th className="px-3 py-2 font-medium">Billed</th>
               </tr>
             </thead>
             <tbody>
@@ -159,11 +184,18 @@ export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: S
                   <td className="px-3 py-2 whitespace-nowrap">
                     <StageBadge stage={r.stage} overdue={r.overdue} />
                   </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {r.billed ? (
+                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">Billed</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">Not billed</span>
+                    )}
+                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-gray-400">
+                  <td colSpan={9} className="px-3 py-8 text-center text-gray-400">
                     No engagements match these filters.
                   </td>
                 </tr>

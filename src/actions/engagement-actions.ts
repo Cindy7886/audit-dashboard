@@ -38,6 +38,8 @@ function buildEngagementData(formData: FormData) {
     managementLetterSent: formData.get("managementLetterSent") === "on",
     managementLetterDate: parseDate(formData.get("managementLetterDate")),
     aaFileStatus: String(formData.get("aaFileStatus") || "NOT_STARTED"),
+    billed: formData.get("billed") === "on",
+    billedDate: parseDate(formData.get("billedDate")),
     notes: String(formData.get("notes") || "").trim() || null,
   };
 }

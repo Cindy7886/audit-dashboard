@@ -23,6 +23,8 @@ export type EngagementFormData = {
   managementLetterSent: boolean;
   managementLetterDate: string;
   aaFileStatus: string;
+  billed: boolean;
+  billedDate: string;
   notes: string;
 };
 
@@ -42,6 +44,7 @@ export default function EngagementForm({
   const [staffSignOff, setStaffSignOff] = useState(initial.staffSignOff);
   const [partnerReviewDone, setPartnerReviewDone] = useState(initial.partnerReviewDone);
   const [managementLetterSent, setManagementLetterSent] = useState(initial.managementLetterSent);
+  const [billed, setBilled] = useState(initial.billed);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
@@ -109,6 +112,13 @@ export default function EngagementForm({
               <option key={s} value={s}>{AA_FILE_STATUS_LABELS[s]}</option>
             ))}
           </select>
+        </Field>
+      </Section>
+
+      <Section title="Billing">
+        <CheckField label="Invoice sent" name="billed" checked={billed} onChange={setBilled} />
+        <Field label="Invoice date">
+          <input type="date" name="billedDate" defaultValue={initial.billedDate} className={inputCls} />
         </Field>
       </Section>
 

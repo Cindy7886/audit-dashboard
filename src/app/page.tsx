@@ -15,14 +15,10 @@ export default async function DashboardPage() {
     clearanceDeadline: e.clearanceDeadline ? e.clearanceDeadline.toISOString() : null,
     planningMonth: e.planningMonth,
     staffAssigned: e.staffAssigned,
+    billed: e.billed,
     stage: computeStage(e),
     overdue: isOverdue(e),
   }));
 
-  const total = rows.length;
-  const doneCount = rows.filter((r) => r.stage === "done").length;
-  const overdueCount = rows.filter((r) => r.overdue).length;
-  const feeTotal = rows.reduce((s, r) => s + (r.approxFee ?? 0), 0);
-
-  return <DashboardClient rows={rows} stats={{ total, doneCount, overdueCount, feeTotal }} />;
+  return <DashboardClient rows={rows} />;
 }
