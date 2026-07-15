@@ -66,7 +66,10 @@ export default function InsightsClient({ rows }: { rows: Row[] }) {
             <XAxis dataKey="month" tick={{ fontSize: 12, fill: CHART_TEXT }} axisLine={{ stroke: GRIDLINE }} tickLine={false} />
             <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: CHART_TEXT }} axisLine={false} tickLine={false} />
             <Tooltip
-              formatter={(value: number) => [`${value} engagement${value === 1 ? "" : "s"}`, "Count"]}
+              formatter={(value) => {
+                const n = Number(value);
+                return [`${n} engagement${n === 1 ? "" : "s"}`, "Count"];
+              }}
               contentStyle={{ fontSize: 13, borderRadius: 8, border: "0.5px solid #e1e0d9" }}
             />
             <Bar dataKey="count" fill={CATEGORICAL[0]} radius={[4, 4, 0, 0]} maxBarSize={36} />
@@ -86,8 +89,8 @@ export default function InsightsClient({ rows }: { rows: Row[] }) {
               cx="50%"
               cy="50%"
               outerRadius={100}
-              label={({ framework, fee }) =>
-                totalFee > 0 ? `${framework} ${Math.round((fee / totalFee) * 100)}%` : framework
+              label={({ name, value }) =>
+                totalFee > 0 ? `${name} ${Math.round((Number(value) / totalFee) * 100)}%` : name
               }
               labelLine={false}
             >
@@ -95,7 +98,7 @@ export default function InsightsClient({ rows }: { rows: Row[] }) {
                 <Cell key={i} fill={CATEGORICAL[i % CATEGORICAL.length]} />
               ))}
             </Pie>
-            <Tooltip formatter={(value: number) => fmtFee(value)} contentStyle={{ fontSize: 13, borderRadius: 8, border: "0.5px solid #e1e0d9" }} />
+            <Tooltip formatter={(value) => fmtFee(Number(value))} contentStyle={{ fontSize: 13, borderRadius: 8, border: "0.5px solid #e1e0d9" }} />
             <Legend wrapperStyle={{ fontSize: 12, color: CHART_TEXT }} />
           </PieChart>
         </ResponsiveContainer>
