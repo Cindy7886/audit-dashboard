@@ -46,6 +46,12 @@ export default async function RootLayout({
                 <Link href="/activity" className="text-gray-500 hover:text-gray-900">
                   Activity
                 </Link>
+                <a href="/api/export" className="text-gray-500 hover:text-gray-900">
+                  Export
+                </a>
+                <Link href="/import" className="text-gray-500 hover:text-gray-900">
+                  Import
+                </Link>
                 <Link href="/account" className="text-gray-500 hover:text-gray-900">
                   Signed in as {user.name}
                 </Link>

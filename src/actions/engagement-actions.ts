@@ -1,9 +1,11 @@
 "use server";
 
+import ExcelJS from "exceljs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { rowToEngagementData } from "@/lib/excel";
 
 function parseDate(value: FormDataEntryValue | null): Date | null {
   const s = String(value || "").trim();
@@ -149,4 +151,95 @@ export async function deleteEngagementAction(id: string) {
   await prisma.engagement.delete({ where: { id } });
   revalidatePath("/");
   redirect("/");
+}
+
+export type ImportState = {
+  error?: string;
+  createdCount?: number;
+  updatedCount?: number;
+  unchangedCount?: number;
+  createdNames?: string[];
+  updatedNames?: string[];
+};
+
+export async function importEngagementsAction(_prevState: ImportState, formData: FormData): Promise<ImportState> {
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) {
+    return { error: "Choose an .xlsx file to import." };
+  }
+
+  const buffer = await file.arrayBuffer();
+  const workbook = new ExcelJS.Workbook();
+  try {
+    await workbook.xlsx.load(buffer);
+  } catch {
+    return { error: "Could not read that file. Make sure it's a .xlsx file exported from this app." };
+  }
+
+  const sheet = workbook.worksheets[0];
+  if (!sheet) {
+    return { error: "The file has no worksheet." };
+  }
+
+  const existing = await prisma.engagement.findMany();
+  const existingByName = new Map(existing.map((e) => [e.clientName.trim().toLowerCase(), e]));
+
+  const staffName = await currentStaffName();
+  let createdCount = 0;
+  let updatedCount = 0;
+  let unchangedCount = 0;
+  const createdNames: string[] = [];
+  const updatedNames: string[] = [];
+
+  for (let rowNum = 2; rowNum <= sheet.rowCount; rowNum++) {
+    const row = sheet.getRow(rowNum);
+    if (row.actualCellCount === 0) continue;
+
+    const cells: unknown[] = [];
+    for (let col = 1; col <= 21; col++) {
+      cells.push(row.getCell(col).value);
+    }
+
+    const parsed = rowToEngagementData(cells);
+    if (!parsed) continue;
+
+    const key = parsed.clientName.trim().toLowerCase();
+    const match = existingByName.get(key);
+
+    if (match) {
+      const changes = summarizeChanges(match, parsed);
+      if (changes) {
+        const updated = await prisma.engagement.update({ where: { id: match.id }, data: parsed });
+        await prisma.activityLog.create({
+          data: {
+            engagementId: updated.id,
+            clientName: updated.clientName,
+            action: "UPDATED",
+            staffName: `${staffName} (Excel import)`,
+            changes,
+          },
+        });
+        updatedCount++;
+        updatedNames.push(parsed.clientName);
+      } else {
+        unchangedCount++;
+      }
+    } else {
+      const created = await prisma.engagement.create({ data: parsed });
+      await prisma.activityLog.create({
+        data: {
+          engagementId: created.id,
+          clientName: created.clientName,
+          action: "CREATED",
+          staffName: `${staffName} (Excel import)`,
+        },
+      });
+      createdCount++;
+      createdNames.push(parsed.clientName);
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/activity");
+  return { createdCount, updatedCount, unchangedCount, createdNames, updatedNames };
 }
