@@ -36,12 +36,57 @@ const STAGE_STYLES: Record<Stage, string> = {
   done: "bg-green-100 text-green-800",
 };
 
+type SortColumn = "clientName" | "yearEndDate" | "framework" | "engagementType" | "approxFee" | "clearanceDeadline" | "staffAssigned" | "stage" | "billed";
+
+const SORT_COLUMNS: { key: SortColumn; label: string }[] = [
+  { key: "clientName", label: "Client" },
+  { key: "yearEndDate", label: "Year end" },
+  { key: "framework", label: "Framework" },
+  { key: "engagementType", label: "Type" },
+  { key: "approxFee", label: "Fee" },
+  { key: "clearanceDeadline", label: "Deadline" },
+  { key: "staffAssigned", label: "Staff" },
+  { key: "stage", label: "Stage" },
+  { key: "billed", label: "Billed" },
+];
+
+function compareValues(a: Row, b: Row, col: SortColumn): number {
+  switch (col) {
+    case "approxFee":
+      return (a.approxFee ?? -Infinity) - (b.approxFee ?? -Infinity);
+    case "yearEndDate":
+    case "clearanceDeadline": {
+      const av = a[col] ? new Date(a[col] as string).getTime() : -Infinity;
+      const bv = b[col] ? new Date(b[col] as string).getTime() : -Infinity;
+      return av - bv;
+    }
+    case "billed":
+      return Number(a.billed) - Number(b.billed);
+    default: {
+      const av = (a[col] as string) ?? "";
+      const bv = (b[col] as string) ?? "";
+      return av.localeCompare(bv);
+    }
+  }
+}
+
 export default function DashboardClient({ rows }: { rows: Row[] }) {
   const [search, setSearch] = useState("");
   const [staffFilter, setStaffFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState<"all" | Stage>("all");
   const [billingFilter, setBillingFilter] = useState<"all" | "billed" | "unbilled">("all");
+  const [sortColumn, setSortColumn] = useState<SortColumn>("clientName");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  function toggleSort(col: SortColumn) {
+    if (sortColumn === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortColumn(col);
+      setSortDir("asc");
+    }
+  }
 
   const staffOptions = useMemo(() => {
     const set = new Set<string>();
@@ -76,6 +121,11 @@ export default function DashboardClient({ rows }: { rows: Row[] }) {
     feeTotal: filtered.reduce((s, r) => s + (r.approxFee ?? 0), 0),
     outstandingFeeTotal: filtered.filter((r) => !r.billed).reduce((s, r) => s + (r.approxFee ?? 0), 0),
   };
+
+  const sorted = [...filtered].sort((a, b) => {
+    const cmp = compareValues(a, b, sortColumn);
+    return sortDir === "asc" ? cmp : -cmp;
+  });
 
   return (
     <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
@@ -152,19 +202,22 @@ export default function DashboardClient({ rows }: { rows: Row[] }) {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr className="text-left text-gray-500">
-                <th className="px-3 py-2 font-medium">Client</th>
-                <th className="px-3 py-2 font-medium">Year end</th>
-                <th className="px-3 py-2 font-medium">Framework</th>
-                <th className="px-3 py-2 font-medium">Type</th>
-                <th className="px-3 py-2 font-medium">Fee</th>
-                <th className="px-3 py-2 font-medium">Deadline</th>
-                <th className="px-3 py-2 font-medium">Staff</th>
-                <th className="px-3 py-2 font-medium">Stage</th>
-                <th className="px-3 py-2 font-medium">Billed</th>
+                {SORT_COLUMNS.map(({ key, label }) => (
+                  <th key={key} className="px-3 py-2 font-medium">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(key)}
+                      className="inline-flex items-center gap-1 hover:text-gray-900"
+                    >
+                      {label}
+                      {sortColumn === key && <span>{sortDir === "asc" ? "▲" : "▼"}</span>}
+                    </button>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
+              {sorted.map((r) => (
                 <tr key={r.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                   <td className="px-3 py-2">
                     <Link href={`/engagements/${r.id}`} className="text-gray-900 font-medium hover:underline">

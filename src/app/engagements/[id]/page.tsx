@@ -9,6 +9,11 @@ export default async function EngagementDetailPage({ params }: { params: Promise
   const engagement = await prisma.engagement.findUnique({ where: { id } });
   if (!engagement) notFound();
 
+  const lastLog = await prisma.activityLog.findFirst({
+    where: { engagementId: id },
+    orderBy: { createdAt: "desc" },
+  });
+
   const initial = {
     id: engagement.id,
     clientName: engagement.clientName,
@@ -44,6 +49,12 @@ export default async function EngagementDetailPage({ params }: { params: Promise
           ← Back to dashboard
         </a>
         <h1 className="text-lg font-semibold text-gray-900 mt-1">{engagement.clientName}</h1>
+        {lastLog && (
+          <p className="text-xs text-gray-400 mt-1">
+            Last {lastLog.action.toLowerCase()} by {lastLog.staffName} on{" "}
+            {lastLog.createdAt.toLocaleString("en-NZ", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+          </p>
+        )}
       </div>
       <EngagementForm initial={initial} action={boundUpdate} deleteAction={boundDelete} />
     </div>

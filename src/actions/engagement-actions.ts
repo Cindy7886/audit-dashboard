@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 
 function parseDate(value: FormDataEntryValue | null): Date | null {
   const s = String(value || "").trim();
@@ -44,9 +45,70 @@ function buildEngagementData(formData: FormData) {
   };
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  clientName: "Client name",
+  yearEndDate: "Year end date",
+  framework: "Framework",
+  engagementType: "Type",
+  approxFee: "Approx. fee",
+  clearanceDeadline: "Deadline",
+  planningMonth: "Planning month",
+  staffAssigned: "Staff assigned",
+  engagementLetterIssued: "Engagement letter issued",
+  engagementLetterDate: "Engagement letter date",
+  staffSignOff: "Staff sign-off",
+  planningStartDate: "Planning start date",
+  partnerReviewDone: "Partner review completed",
+  partnerReviewDate: "Partner review date",
+  auditReportDate: "Audit report date",
+  managementLetterSent: "Management letter sent",
+  managementLetterDate: "Management letter date",
+  aaFileStatus: "AA file status",
+  billed: "Billed",
+  billedDate: "Billed date",
+  notes: "Notes",
+};
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  if (a instanceof Date || b instanceof Date) {
+    const at = a instanceof Date ? a.getTime() : a;
+    const bt = b instanceof Date ? b.getTime() : b;
+    return at === bt;
+  }
+  return a === b;
+}
+
+function summarizeChanges(before: Record<string, unknown>, after: Record<string, unknown>): string | null {
+  const changed: string[] = [];
+  for (const key of Object.keys(FIELD_LABELS)) {
+    if (!valuesEqual(before[key] ?? null, after[key] ?? null)) {
+      changed.push(FIELD_LABELS[key]);
+    }
+  }
+  return changed.length ? changed.join(", ") : null;
+}
+
+async function currentStaffName(): Promise<string> {
+  const user = await getCurrentUser();
+  return user?.name ?? "Unknown";
+}
+
 export async function updateEngagementAction(id: string, formData: FormData) {
   const data = buildEngagementData(formData);
-  await prisma.engagement.update({ where: { id }, data });
+  const before = await prisma.engagement.findUnique({ where: { id } });
+  const updated = await prisma.engagement.update({ where: { id }, data });
+
+  const changes = before ? summarizeChanges(before, updated) : null;
+  await prisma.activityLog.create({
+    data: {
+      engagementId: id,
+      clientName: updated.clientName,
+      action: "UPDATED",
+      staffName: await currentStaffName(),
+      changes,
+    },
+  });
+
   revalidatePath("/");
   revalidatePath(`/engagements/${id}`);
   redirect("/");
@@ -58,11 +120,32 @@ export async function createEngagementAction(formData: FormData) {
     throw new Error("Client name is required");
   }
   const created = await prisma.engagement.create({ data });
+
+  await prisma.activityLog.create({
+    data: {
+      engagementId: created.id,
+      clientName: created.clientName,
+      action: "CREATED",
+      staffName: await currentStaffName(),
+    },
+  });
+
   revalidatePath("/");
   redirect(`/engagements/${created.id}`);
 }
 
 export async function deleteEngagementAction(id: string) {
+  const existing = await prisma.engagement.findUnique({ where: { id } });
+
+  await prisma.activityLog.create({
+    data: {
+      engagementId: id,
+      clientName: existing?.clientName ?? "Unknown",
+      action: "DELETED",
+      staffName: await currentStaffName(),
+    },
+  });
+
   await prisma.engagement.delete({ where: { id } });
   revalidatePath("/");
   redirect("/");
