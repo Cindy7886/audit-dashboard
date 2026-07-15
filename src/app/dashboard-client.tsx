@@ -1,0 +1,195 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { STAGE_LABELS, type Stage } from "@/lib/constants";
+
+type Row = {
+  id: string;
+  clientName: string;
+  yearEndDate: string | null;
+  framework: string;
+  engagementType: string;
+  approxFee: number | null;
+  clearanceDeadline: string | null;
+  planningMonth: string | null;
+  staffAssigned: string | null;
+  stage: Stage;
+  overdue: boolean;
+};
+
+type Stats = {
+  total: number;
+  doneCount: number;
+  overdueCount: number;
+  feeTotal: number;
+};
+
+function fmtDate(s: string | null): string {
+  if (!s) return "–";
+  return new Date(s).toLocaleDateString("en-NZ", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function fmtFee(n: number | null): string {
+  if (n === null || n === undefined) return "–";
+  return "$" + Math.round(n).toLocaleString("en-NZ");
+}
+
+const STAGE_STYLES: Record<Stage, string> = {
+  planning: "bg-gray-100 text-gray-700",
+  commencement: "bg-blue-100 text-blue-800",
+  completion: "bg-amber-100 text-amber-800",
+  done: "bg-green-100 text-green-800",
+};
+
+export default function DashboardClient({ rows, stats }: { rows: Row[]; stats: Stats }) {
+  const [search, setSearch] = useState("");
+  const [staffFilter, setStaffFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [stageFilter, setStageFilter] = useState<"all" | Stage>("all");
+
+  const staffOptions = useMemo(() => {
+    const set = new Set<string>();
+    rows.forEach((r) => {
+      (r.staffAssigned || "").split("/").map((s) => s.trim()).filter(Boolean).forEach((s) => set.add(s));
+    });
+    return Array.from(set).sort();
+  }, [rows]);
+
+  const typeOptions = useMemo(() => {
+    const set = new Set<string>();
+    rows.forEach((r) => set.add(r.engagementType));
+    return Array.from(set).sort();
+  }, [rows]);
+
+  const filtered = rows.filter((r) => {
+    if (staffFilter !== "all" && !(r.staffAssigned || "").toLowerCase().includes(staffFilter.toLowerCase())) return false;
+    if (typeFilter !== "all" && r.engagementType !== typeFilter) return false;
+    if (stageFilter !== "all" && r.stage !== stageFilter) return false;
+    if (search && !r.clientName.toLowerCase().includes(search.toLowerCase())) return false;
+    return true;
+  });
+
+  return (
+    <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 className="text-lg font-semibold text-gray-900">Engagements</h1>
+          <p className="text-sm text-gray-500">{stats.total} total · shared live data</p>
+        </div>
+        <Link
+          href="/engagements/new"
+          className="h-9 px-4 inline-flex items-center rounded-md bg-gray-900 text-white text-sm font-medium hover:bg-gray-800"
+        >
+          + New engagement
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <StatCard label="Total engagements" value={String(stats.total)} />
+        <StatCard label="Completed" value={String(stats.doneCount)} />
+        <StatCard label="Overdue" value={String(stats.overdueCount)} tone={stats.overdueCount > 0 ? "danger" : undefined} />
+        <StatCard label="Total approx. fees" value={fmtFee(stats.feeTotal)} />
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-4">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search client…"
+          className="h-9 rounded-md border border-gray-300 px-3 text-sm w-56 bg-white"
+        />
+        <select value={staffFilter} onChange={(e) => setStaffFilter(e.target.value)} className="h-9 rounded-md border border-gray-300 px-2 text-sm bg-white">
+          <option value="all">All staff</option>
+          {staffOptions.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-9 rounded-md border border-gray-300 px-2 text-sm bg-white">
+          <option value="all">All types</option>
+          {typeOptions.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+        <select
+          value={stageFilter}
+          onChange={(e) => setStageFilter(e.target.value as "all" | Stage)}
+          className="h-9 rounded-md border border-gray-300 px-2 text-sm bg-white"
+        >
+          <option value="all">All stages</option>
+          {(Object.keys(STAGE_LABELS) as Stage[]).map((s) => (
+            <option key={s} value={s}>{STAGE_LABELS[s]}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr className="text-left text-gray-500">
+                <th className="px-3 py-2 font-medium">Client</th>
+                <th className="px-3 py-2 font-medium">Year end</th>
+                <th className="px-3 py-2 font-medium">Framework</th>
+                <th className="px-3 py-2 font-medium">Type</th>
+                <th className="px-3 py-2 font-medium">Fee</th>
+                <th className="px-3 py-2 font-medium">Deadline</th>
+                <th className="px-3 py-2 font-medium">Staff</th>
+                <th className="px-3 py-2 font-medium">Stage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
+                  <td className="px-3 py-2">
+                    <Link href={`/engagements/${r.id}`} className="text-gray-900 font-medium hover:underline">
+                      {r.clientName}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{fmtDate(r.yearEndDate)}</td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{r.framework}</td>
+                  <td className="px-3 py-2 text-gray-600">{r.engagementType}</td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{fmtFee(r.approxFee)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <span className={r.overdue ? "text-red-600 font-medium" : "text-gray-600"}>
+                      {fmtDate(r.clearanceDeadline)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{r.staffAssigned || "–"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <StageBadge stage={r.stage} overdue={r.overdue} />
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="px-3 py-8 text-center text-gray-400">
+                    No engagements match these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, tone }: { label: string; value: string; tone?: "danger" }) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-3">
+      <div className={`text-xl font-semibold ${tone === "danger" ? "text-red-600" : "text-gray-900"}`}>{value}</div>
+      <div className="text-xs text-gray-500">{label}</div>
+    </div>
+  );
+}
+
+function StageBadge({ stage, overdue }: { stage: Stage; overdue: boolean }) {
+  return (
+    <span className="inline-flex gap-1 items-center">
+      <span className={`px-2 py-0.5 rounded text-xs font-medium ${STAGE_STYLES[stage]}`}>{STAGE_LABELS[stage]}</span>
+      {overdue && <span className="px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700">Overdue</span>}
+    </span>
+  );
+}

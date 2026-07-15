@@ -1,0 +1,40 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Staff {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Engagement {
+  id                     String    @id @default(cuid())
+  clientName             String
+  yearEndDate            DateTime?
+  framework              String
+  engagementType         String
+  approxFee              Float?
+  clearanceDeadline      DateTime?
+  planningMonth          String?
+  staffAssigned          String?
+  engagementLetterIssued Boolean   @default(false)
+  engagementLetterDate   DateTime?
+  staffSignOff           Boolean   @default(false)
+  planningStartDate      DateTime?
+  partnerReviewDone      Boolean   @default(false)
+  partnerReviewDate      DateTime?
+  auditReportDate        DateTime?
+  managementLetterSent   Boolean   @default(false)
+  managementLetterDate   DateTime?
+  aaFileStatus           String    @default("NOT_STARTED")
+  notes                  String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+}
