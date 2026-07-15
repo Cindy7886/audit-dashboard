@@ -43,7 +43,9 @@ export default async function RootLayout({
                 <Link href="/activity" className="text-gray-500 hover:text-gray-900">
                   Activity
                 </Link>
-                <span className="text-gray-500">Signed in as {user.name}</span>
+                <Link href="/account" className="text-gray-500 hover:text-gray-900">
+                  Signed in as {user.name}
+                </Link>
                 <form action={logoutAction}>
                   <button
                     type="submit"
